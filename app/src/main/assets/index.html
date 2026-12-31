@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>WaveStride</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#f0f8f7;--mint:#a7edd0;--fog:#a5b9c1;--line:#294048;--amber:#ffd891}
+body{margin:0;color:var(--ink);background:#0b151b;font:15px/1.43 system-ui,sans-serif}
+main{width:100%;max-width:600px;margin:auto;padding:18px 18px 40px}
+header,.line,.row,button,.numbers{display:flex;align-items:center;justify-content:space-between}
+header{margin:0 2px 18px;font-weight:700;font-size:23px;letter-spacing:-.7px}
+.logo{vertical-align:-6px;margin-right:9px;width:31px}
+#link{font-weight:500;font-size:13px;color:var(--mint);letter-spacing:0}
+#link:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:7px;vertical-align:1px}
+#link.off{color:var(--amber)}
+.card{border:1px solid #273e46;border-radius:22px;padding:17px;background:#122229;margin-bottom:14px}
+.hero{background:linear-gradient(155deg,#183236,#102129 85%)}
+.eyebrow,.tag{color:#abc4c7;font-size:11px;font-weight:650;letter-spacing:1.6px;text-transform:uppercase}
+.tag{font-size:11px;letter-spacing:.6px;color:var(--mint);text-transform:none}
+.signal{font-weight:550;font-size:46px;letter-spacing:-2.5px;line-height:1.24;font-variant-numeric:tabular-nums}
+.unit{font-size:16px;font-weight:500;color:var(--fog);margin-left:7px;letter-spacing:0}
+#wifi{width:47px;flex-shrink:0;color:var(--mint)}
+canvas{width:100%;display:block;height:108px;margin-top:2px}
+p{margin:7px 0 0;color:#b9ccd1;font-size:14px}
+h2{font-size:23px;line-height:1.22;letter-spacing:-.6px;margin:8px 0 0}
+button{width:100%;cursor:pointer;justify-content:center;min-height:50px;border:0;border-radius:14px;background:var(--mint);color:#0b2623;font:650 16px system-ui;margin-top:16px;padding:10px}
+button:active{opacity:.75}
+button.outline{background:#1a3139;color:var(--ink);border:1px solid #324d55}
+#timer{color:var(--mint);font:600 21px/1.1 system-ui;font-variant-numeric:tabular-nums}
+#progress{height:5px;display:flex;margin:12px 0 0;overflow:hidden;border-radius:8px;background:#2a4149}
+#fill{background:var(--mint);height:5px}
+.numbers{padding-top:12px;margin-top:12px;border-top:1px solid var(--line)}
+.numbers>div{color:var(--fog);font-size:12px}
+.numbers b{display:block;font-size:16px;color:var(--ink);font-weight:550}
+#warning,.amber{color:var(--amber)}
+#result{border-left:2px solid #7ab4b6;padding-left:12px;margin-top:14px;font-size:14px}
+#result p{margin-top:3px;font-size:13px}
+#result strong{color:var(--mint)}
+details{padding:12px 4px;border-bottom:1px solid #243841}
+summary{cursor:pointer;font-weight:550;font-size:15px}
+li{font-size:14px;color:#bed0d5;padding-bottom:6px}
+ol{padding-left:21px;margin-bottom:0}
+label{display:block;cursor:pointer;font-size:14px;color:#b9ccd1;padding:8px 0 0}
+input{width:19px;height:19px;vertical-align:middle;accent-color:var(--mint);margin:0 8px 2px 0}
+footer{font-size:12px;color:#93abb4;text-align:center;padding:20px 6px}
+[hidden]{display:none!important}
+@media(max-width:350px){header{font-size:19px}.logo{width:25px;margin-right:4px}#link{font-size:11px}}
+@media(max-height:680px){main{padding:12px 14px 30px}header{margin-bottom:12px}.card{padding:14px}canvas{height:87px}}
+</style>
+</head>
+<body>
+<main>
+<header><span><svg class="logo" viewBox="0 0 36 36" fill="none" stroke="#a7edd0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19h4l4 10 7-17 6 17 4-10h7"/><circle cx="28" cy="8" r="2.6" stroke="none" fill="#ffd891"/></svg>WaveStride</span><span id="link" class="off">Connecting</span></header>
+<section class="card hero">
+<div class="line"><span class="eyebrow">Wi-Fi signal</span><span class="tag" id="band"></span></div>
+<div class="row"><div class="signal"><span id="db">—</span><span class="unit">dBm</span></div>
+<svg id="wifi" viewBox="0 0 48 43" stroke="currentColor" fill="none" stroke-width="3.5" stroke-linecap="round"><path d="M4 13 Q24 -3 44 13" opacity=".4"/><path d="M10 21 Q24 9 38 21" opacity=".72"/><path d="M16 29 Q24 22 32 29"/><circle cx="24" cy="36" r="2" fill="currentColor"/></svg></div>
+<canvas id="plot" aria-label="Signal strength over the last 60 seconds"></canvas>
+<div id="metrics" class="numbers" hidden><div>Baseline<b id="base"></b></div><div>Threshold<b id="limit"></b></div><div>Live shifts<b id="count"></b></div></div>
+</section>
+<section class="card">
+<div class="line"><span class="eyebrow" id="phase">Walk test</span><span id="timer"></span></div>
+<div id="progress" hidden><div id="fill"></div></div>
+<h2 id="title" aria-live="polite">Checking Wi-Fi…</h2>
+<p id="copy">Use your own router and keep the phone still.</p>
+<p id="warning" hidden></p>
+<div id="result" hidden><strong id="verdict"></strong><p id="detail"></p></div>
+<button id="action" hidden>Start walk test</button>
+<button class="outline" id="save" hidden>Save readings as CSV</button>
+<label id="cues"><input type="checkbox" id="sound" checked>Play walking cues at media volume</label>
+</section>
+<details><summary>How to test your room</summary>
+<ol><li>Use a space where everyone agrees to the test. Connect to your router. Put the phone on a firm table several metres away, with room to walk between them.</li>
+<li>Start the test and step away within 5 seconds. Stay still for the next 25 seconds.</li>
+<li>At the first beep, walk across the path several times. At the double beep, stop and check the result. Monitoring continues until you tap Stop or reach about 30 minutes.</li>
+<li>Repeat once without walking. If both tests look similar, this setup cannot distinguish your movement. Try another phone position or Wi-Fi band.</li>
+<li>Try opposite sides of an interior wall only after you see repeatable results in one room. A change cannot tell you which side caused it.</li></ol></details>
+<details><summary>What do the readings mean?</summary>
+<p>RSSI is received power in dBm. −45 is stronger than −70. Android may repeat the same reading for several seconds. The dotted line marks the quiet median.</p>
+<p>The threshold is 2 dB above the 90th percentile of quiet deviations, with a 3 dB minimum. A shift begins when the signal crosses that threshold in either direction. A run of flagged samples counts once.</p>
+<p>Interference, changing radio power and moving objects can all affect the signal. A flat trace can miss real movement. This experiment cannot confirm a person, detect occupancy or form an image. Do not rely on it for security.</p></details>
+<details><summary>Privacy &amp; troubleshooting</summary>
+<p>Only the current Wi-Fi link is measured. No internet permission, microphone, camera, GPS or router login. An available accelerometer helps reject phone movement. Leave the app open during a test.</p>
+<p>If Wi-Fi is unavailable, check that it is the active connection. Some VPNs and phone models hide the reading. A channel change ends the test. The app retains samples in memory until the next test or app closure. Choose local storage when saving a CSV to keep it on your device.</p></details>
+<footer>WaveStride 1.1 &nbsp; · &nbsp; Local Wi-Fi experiment</footer>
+</main>
+<script src="meter.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const phone=window.WaveStridePhone;
+const meter=new Meter();
+function graph(){
+ const c=$('plot'),w=c.clientWidth,h=c.clientHeight,k=window.devicePixelRatio||1;
+ if(!w||!h)return;
+ c.width=w*k;c.height=h*k;
+ const g=c.getContext('2d');g.scale(k,k);
+ const a=meter.trace, last=w-6, bottom=h-22;
+ const values=a.map(p=>p.db);
+ if(meter.active && meter.base!==null)values.push(meter.base);
+ const hi=values.length?Math.max.apply(null,values):-45;
+ const lo=values.length?Math.min.apply(null,values):-65;
+ const mid=Math.round((lo+hi)/2), half=Math.max(5,Math.ceil((hi-lo)/2)+2);
+ const x=t=>34+(last-34)*(1-(meter.time-t)/60000);
+ const y=v=>9+(bottom-9)*(mid+half-v)/(2*half);
+ g.font='11px sans-serif';g.fillStyle='#9ab3bc';
+ for(const v of [mid+half,mid,mid-half]){
+  g.fillText(v,0,y(v)+4);g.fillStyle='#2c474e';g.fillRect(33,y(v),last-33,1);g.fillStyle='#9ab3bc';
+ }
+ g.fillText('60s ago',33,h-2);g.textAlign='right';g.fillText('Now',last,h-2);
+ if(!a.length)return;
+ if(meter.active && meter.base!==null){
+  g.strokeStyle='#c1e7f4';g.setLineDash([3,5]);g.beginPath();g.moveTo(33,y(meter.base));g.lineTo(last,y(meter.base));g.stroke();g.setLineDash([]);
+ }
+ const color=meter.flag?'#ffd891':'#a7edd0';
+ g.beginPath();a.forEach((p,i)=>{if(i===0)g.moveTo(x(p.t),y(p.db));else g.lineTo(x(p.t),y(p.db));});
+ g.lineWidth=2.3;g.strokeStyle=color;g.lineJoin='round';g.stroke();
+ g.lineTo(last,bottom);g.lineTo(x(a[0].t),bottom);g.closePath();
+ const grad=g.createLinearGradient(0,4,0,bottom);grad.addColorStop(0,'rgba(128,236,196,.32)');grad.addColorStop(1,'rgba(128,236,196,.01)');g.fillStyle=grad;g.fill();
+ g.beginPath();g.arc(last,y(meter.db),4,0,2*Math.PI);g.fillStyle=color;g.fill();
+}
+function paint(){
+ const m=meter, p=m.phase, on=m.active, r=m.result;
+ $('link').textContent=m.live?'Wi-Fi connected':'No reading';$('link').className=m.live?'':'off';
+ $('db').textContent=m.live?String(m.db).replace('-','−'):'—';
+ $('band').textContent=m.live && m.mhz>0?m.mhz+' MHz':'';
+ $('wifi').style.opacity=m.live?'1':'.3';
+ $('metrics').hidden=m.base===null;
+ $('base').textContent=m.base+' dBm';$('limit').textContent='±'+m.limit+' dB';$('count').textContent=m.events;
+ $('action').hidden=false;$('save').hidden=on||!m.data.length;
+ $('cues').hidden=on||!m.live;
+ $('timer').textContent=m.left?'~'+m.left+'s':'';
+ $('progress').hidden=!m.left;
+ $('fill').style.width=(100*(1-m.left/({settle:5,quiet:25,walk:15}[p]||1)))+'%';
+ $('action').textContent=!m.live?'Open Wi-Fi settings':on?'Stop '+(p==='monitor'?'monitoring':'test'):p==='done'?'Run another test':'Start 45-second test';
+ $('action').className=on?'outline':'';
+ let phase='Walk test',title='Set your phone down',copy='Place it across the room from your router. Stay still until the first beep, then walk between them until the double beep.';
+ if(!$('sound').checked)copy='Place it across the room from your router. Stay still until “Walk now” appears, then walk between them for 15 seconds.';
+ if(!m.live){phase='Connection';title='Connect to Wi-Fi';copy='Join your router’s Wi-Fi and return here. If already connected, check that Wi-Fi is the active network and your phone exposes signal readings.';}
+ else if(p==='settle'){phase='Step 1 of 3';title='Step away';copy='Let the phone settle. Leave it on the table for the rest of the test.';}
+ else if(p==='quiet'){phase='Step 2 of 3';title='Stay still';copy='Measuring normal signal variation. Wait for the walking cue.';}
+ else if(p==='walk'){phase='Step 3 of 3';title='Walk now';copy='Cross the path between the router and phone a few times. Keep the phone still.';}
+ else if(p==='monitor'){phase='Live monitor';title=m.flag?'Signal shifted':'Within quiet range';copy='Walk test finished. '+(m.flag?'Movement or interference could have caused this change.':'Small changes and slow updates can hide movement.');}
+ else if(p==='done'){phase='Session ended';title=m.notice?'Test stopped':'Monitoring stopped';copy=m.notice||'Save the readings before starting a new test.';}
+ $('phase').textContent=phase;$('title').textContent=title;$('copy').textContent=copy;
+ $('title').className=p==='walk'||m.flag?'amber':'';
+ $('warning').hidden=!(m.live && m.repeats>=15 && on);
+ $('warning').textContent='Unchanged readings for 15+ seconds. Android may be repeating a cached value.';
+ $('result').hidden=!r;
+ if(r){
+  $('verdict').textContent=r.flat?'No variation recorded':m.noise>=6?'Noisy baseline':r.clear?'Signal changed during walk':'No clear walking signal';
+  $('detail').textContent=r.high+'/15 walking readings reached the threshold. '+(r.flat?'Try another position.':r.clear?'Repeat without walking to check for false alarms.':'Try a different spot and repeat.');
+ }
+ graph();
+}
+function sample(db,mhz,network,moved,time){
+ const active=meter.active, cue=meter.sample(db,mhz,network,moved,time);
+ if(cue && $('sound').checked)phone.cue(cue==='walk');
+ if(active && !meter.active)phone.stayOn(false);
+ paint();
+}
+function suspendMeter(){meter.stop('App left the screen. Restart for a fresh baseline.');paint();}
+$('action').onclick=()=>{
+ if(!meter.live){phone.settings();return;}
+ if(meter.active)meter.stop(meter.result?'':'Walk test ended early.');else meter.start();
+ phone.stayOn(meter.active);paint();
+};
+$('save').onclick=()=>phone.save(meter.csv());
+$('sound').onchange=paint;
+window.addEventListener('resize',graph);
+graph();
+if(!phone){$('title').textContent='Open WaveStride on Android';$('copy').textContent='This interface requires the Android app to read signal strength.';$('cues').hidden=true;}
+</script>
+</body>
+</html>
